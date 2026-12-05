@@ -23,6 +23,10 @@ Full archives use `.aelm/<project filename>.json`, with adjacent content-address
 
 Model context is independent of the archive: exact recent call/result pairs remain while they fit; older content and bulky successful results can become marked excerpts. Image requests add active references and the current turn's latest capture after text fitting.
 
-Local preferences hold URL, model and visual-check budget. Tokens stay in memory, with optional read-only reuse of Hou-lm's matching Windows login. Auto-run and capture authorization are session-local. TLS is validated and redirects are rejected.
+Local preferences hold URL, model, visual-check budget and remember-login choice. Remembered keys use current-user Windows DPAPI under `%LOCALAPPDATA%/Ae-lm/credentials`, bound to the normalized service URL and atomically replaced. Preferences and project archives contain no keys.
+
+With Remember login enabled (default), startup loads Ae-lm's credential first, then optionally reads Hou-lm's matching login. Only a successfully validated key is saved. Turning Remember off deletes Ae-lm's key for that endpoint and keeps the current session; Forget also clears the session and prevents automatic Hou-lm fallback. Hou-lm's credential store is never modified. Session tokens can still expire; authentication rejection requires reconnection rather than request replay.
+
+Auto-run and capture authorization are session-local. TLS is validated and redirects are rejected.
 
 See [behavior contract](assistant-conventions.md), [visual workflow](visual-workflow.md) and [compatibility](validation.md).

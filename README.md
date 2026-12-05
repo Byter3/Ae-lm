@@ -14,11 +14,11 @@ Clients send context, images and tool results through the service. Commands exec
 
 ## Install
 
-1. [Download source](https://github.com/Byter3/Ae-lm/archive/refs/heads/main.zip). Copy `extension/` to `%APPDATA%\Adobe\CEP\extensions\studio.aelm`.
+1. [Download the preview ZIP](https://github.com/Byter3/Ae-lm/releases/download/v0.1.0-dev.2/Ae-lm-0.1.0-dev.2-windows.zip). Copy `extension/` to `%APPDATA%\Adobe\CEP\extensions\studio.aelm`.
 2. Apply the two [unsigned CEP settings](docs/install.md#enable-unsigned-extensions), restart AE, then open **Window → Extensions → Ae-lm Assistant**.
-3. In **Settings**, enter your Open WebUI base URL and user API key; select a tool-capable model. A matching saved Hou-lm login reconnects automatically.
+3. In **Settings**, enter your Open WebUI base URL and user API key; select a tool-capable model. **Remember login** saves it with Windows protection and reconnects automatically. A matching Hou-lm login can also be reused.
 
-No separate Node, Python or local server installation.
+No separate Node, Python or local server installation. [0.1.0-dev.2 release notes](docs/releases/0.1.0-dev.2.md).
 
 ## Use
 

@@ -4,7 +4,7 @@ Client for the [studio assistant backend](https://github.com/Byter3/studio-assis
 
 ## Download and copy
 
-Extract the [source ZIP](https://github.com/Byter3/Ae-lm/archive/refs/heads/main.zip). Copy the complete `extension/` folder to:
+Extract the [development preview ZIP](https://github.com/Byter3/Ae-lm/releases/download/v0.1.0-dev.2/Ae-lm-0.1.0-dev.2-windows.zip). Copy the complete `extension/` folder to:
 
 ```text
 %APPDATA%\Adobe\CEP\extensions\studio.aelm
@@ -25,9 +25,13 @@ These per-user settings enable unsigned CEP panels. Restart AE and open **Window
 
 ## Connect
 
-In **Settings**, supply the Open WebUI base URL and user API key/session token, then **Connect and load models**. Use a tool-capable model; image tasks also require vision.
+In **Settings**, enter the Open WebUI base URL and a **user API key**, then **Connect and load models**. Use a tool-capable model; image tasks also require vision. Session tokens work but can expire.
 
-**Use Hou-lm settings** imports the companion client's URL/model. A matching saved Windows login supports automatic connection; leave the token blank to reuse it. Manually entered tokens last for the session.
+**Remember login on this workstation** is on by default. Windows encrypts the validated key for your user account; reopening the panel reconnects automatically. Leave the key blank to use Ae-lm's saved login, or a matching Hou-lm login if none is saved in Ae-lm. **Use Hou-lm settings** imports its URL/model.
+
+Turn **Remember login** off for session-only access. **Forget login** clears Ae-lm's saved and current login and disables automatic credential reuse; it does not delete Hou-lm's login.
+
+If Hou-lm has a newer saved login, choose **Use Hou-lm settings**, then **Connect** to use that login for this connection.
 
 ## Upgrade
 
@@ -35,7 +39,7 @@ Close AE and replace `studio.aelm` completely. Keep backups outside `CEP/extensi
 
 ## Troubleshooting
 
-For an invisible panel, check the manifest path, duplicate folders and `PlayerDebugMode` values: both must be `REG_SZ 1`. For connection failures, try a fresh Open WebUI user key. [Visual workflow](visual-workflow.md) · [Test prompts](first-milestone.md).
+For an invisible panel, check the manifest path, duplicate folders and `PlayerDebugMode` values: both must be `REG_SZ 1`. For rejected or expired credentials, reconnect with a current Open WebUI user API key. A temporary service failure does not erase the saved login. [Visual workflow](visual-workflow.md) · [Test prompts](first-milestone.md).
 
 ## Optional installer
 
@@ -49,4 +53,4 @@ It refuses existing installations; use the upgrade procedure instead.
 
 ## Storage and uninstall
 
-Remove `studio.aelm` with AE closed. Restore previous CEP preferences if no longer needed. Local settings and project-associated `.aelm` histories are retained.
+Remove `studio.aelm` with AE closed. Restore previous CEP preferences if no longer needed. Use **Forget login** first to remove the current endpoint's saved credential. Local settings, other saved endpoint credentials and project-associated `.aelm` histories are retained. Credentials live in `%LOCALAPPDATA%\Ae-lm\credentials`; preferences use `%USERPROFILE%\.aelm-settings.json`.

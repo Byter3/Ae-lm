@@ -1,6 +1,6 @@
 # Working on Ae-lm
 
-- This is the unsigned development preview `0.1.0-dev.1`, not a signed production release. Read `docs/architecture.md`, `docs/assistant-conventions.md`, `docs/first-milestone.md` and `docs/validation.md` before changing behavior. Keep native fixture evidence distinct from full CEP/live model acceptance.
+- This is the unsigned development preview `0.1.0-dev.2`, not a signed production release. Read `docs/architecture.md`, `docs/assistant-conventions.md`, `docs/first-milestone.md` and `docs/validation.md` before changing behavior. Keep native fixture evidence distinct from full CEP/live model acceptance.
 - Keep After Effects integration in this repository. Do not modify Hou-lm or its confirmed baseline as an incidental part of AE work.
 - Verify the supported After Effects version and integration API against Adobe documentation and the installed host before choosing a panel framework, scripting bridge or packaging format.
 - Keep UI, model context, transport, host execution and server deployment changes independently reviewable and testable.

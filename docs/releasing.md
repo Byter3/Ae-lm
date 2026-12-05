@@ -1,6 +1,6 @@
 # Release checklist
 
-Publish `0.1.0-dev.1` as an unsigned Windows preview. Keep runtime version, artifact name and release notes consistent for subsequent versions.
+Publish `0.1.0-dev.2` as an unsigned Windows preview. The CEP manifest remains `0.1.0` for this preview line; the archive and release tag identify the development revision. Keep artifact names and [release notes](releases/0.1.0-dev.2.md) aligned.
 
 1. Run [offline checks](../CONTRIBUTING.md#run-offline-checks) and the relevant [native acceptance](validation.md).
 2. Review the diff and tracked/untracked files for credentials, private projects, histories and diagnostics.

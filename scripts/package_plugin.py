@@ -15,6 +15,8 @@ FILES = (
     "extension/lib/visuals.js", "extension/lib/image-input.js", "extension/lib/image-headers.js", "extension/lib/visible-capture.js", "extension/capture/visible-capture.ps1", "docs/visual-workflow.md",
     "scripts/install-dev.ps1", "docs/install.md", "docs/validation.md", "docs/first-milestone.md", "LICENSE",
     "README.md", "SECURITY.md", "CONTRIBUTING.md", "docs/architecture.md", "docs/assistant-conventions.md", "docs/releasing.md",
+    "docs/diagrams/README.md", "docs/diagrams/architecture.svg", "docs/diagrams/agent-loop.svg", "docs/diagrams/studio-assistant.excalidraw",
+    "docs/releases/0.1.0-dev.2.md", "docs/agent-handoff.md",
 )
 
 def validate_manifest_geometry_order(manifest):
@@ -69,6 +71,6 @@ def package(output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "dist/Ae-lm-0.1.0-dev.1-windows.zip")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist/Ae-lm-0.1.0-dev.2-windows.zip")
     args = parser.parse_args()
     print(json.dumps(package(args.output), indent=2))

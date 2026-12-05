@@ -1,6 +1,6 @@
 # Compatibility and validation
 
-**Unsigned Windows preview · 0.1.0-dev.1.** The manifest permits AE 24–26; AE 26 is experimental. macOS is unsupported.
+**Unsigned Windows preview · 0.1.0-dev.2.** The manifest permits AE 24–26; AE 26 is experimental. macOS is unsupported.
 
 ## Established scope
 

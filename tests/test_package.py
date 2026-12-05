@@ -48,6 +48,8 @@ class PackageTests(unittest.TestCase):
                 "extension/.env", "extension/lib/local-debug.json",
                 "extension/node_modules/unreviewed/index.js", "backups/panel.js",
                 "tests/private-diagnostic.txt", "dist/older-package.zip",
+                "docs/social/linkedin-post.md", "docs/social/studio-assistant-linkedin.png",
+                ".aelm-settings.json", "credentials/synthetic.dpapi", "login-synthetic.tmp",
             )
             for name in private_names:
                 private = source / name
@@ -90,7 +92,7 @@ class PackageTests(unittest.TestCase):
             output = temporary / "artist-download.zip"
             BUILDER.package(output)
             contents = self.read_zip(output)
-            self.assertIn("Ae-lm/README.md", contents)
+            self.assertTrue("Ae-lm/README.md" in contents, "Missing packaged README.md")
             for name, body in contents.items():
                 if not name.endswith(".md"):
                     continue
@@ -100,7 +102,7 @@ class PackageTests(unittest.TestCase):
                     if parsed.scheme or target.startswith("#") or not parsed.path:
                         continue
                     destination = posixpath.normpath(posixpath.join(posixpath.dirname(name), unquote(parsed.path)))
-                    self.assertIn(destination, contents, f"Broken packaged link in {name}: {target}")
+                    self.assertTrue(destination in contents, f"Broken packaged link in {name}: {target} (missing {destination})")
 
     def test_missing_source_and_wrong_extension_identity_preserve_existing_output(self):
         with self.fixture() as (source, temporary):

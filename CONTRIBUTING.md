@@ -42,4 +42,6 @@ Follow the [behavior contract](docs/assistant-conventions.md). Keep UI, transpor
 
 ## Packaging and publication
 
-The allowlisted builder produces `dist/Ae-lm-0.1.0-dev.1-windows.zip`. Keep artifacts, credentials, project files, sidecars and diagnostics out of Git. See [release preparation](docs/releasing.md). Contributions are under [MIT](LICENSE).
+The allowlisted builder produces `dist/Ae-lm-0.1.0-dev.2-windows.zip`. Keep artifacts, credentials, project files, sidecars and diagnostics out of Git. See [release preparation](docs/releasing.md). Contributions are under [MIT](LICENSE).
+
+[Current agent handoff](docs/agent-handoff.md) · [0.1.0-dev.2 release notes](docs/releases/0.1.0-dev.2.md).
