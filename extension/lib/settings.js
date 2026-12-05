@@ -8,6 +8,9 @@ const path = require('path');
 const crypto = require('crypto');
 const {normalizeBaseUrl} = require('./transport');
 const MAX_BLOB = 128 * 1024;
+// Cold PowerShell/.NET startup can exceed five seconds on managed workstations.
+// Keep the helper bounded without treating that startup delay as a lost login.
+const CRYPT_TIMEOUT_MS = 15000;
 const OWN_LOGIN_ERROR = 'The saved Ae-lm login could not be accessed securely. Enter your Open WebUI key again.';
 const SAVE_ERROR = 'The login could not be saved securely on this workstation. It is still available for this session.';
 const FORGET_ERROR = 'The saved Ae-lm login could not be removed. Try again before closing the panel.';
@@ -107,7 +110,7 @@ function windowsCrypt(data, entropy, script, message, options = {}) {
     const executable = path.join(env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     try {
       const child = require('child_process').execFile(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script],
-        {windowsHide:true, timeout:5000, maxBuffer:MAX_BLOB * 2, encoding:'utf8'}, (error, stdout) => {
+        {windowsHide:true, timeout:CRYPT_TIMEOUT_MS, maxBuffer:MAX_BLOB * 2, encoding:'utf8'}, (error, stdout) => {
           if (error || !/^[A-Za-z0-9+/]+={0,2}$/.test(stdout) || stdout.length > MAX_BLOB * 2) {
             reject(new Error(message)); return;
           }

@@ -210,7 +210,7 @@ test('DPAPI launcher keeps key material off arguments and uses a hidden bounded 
     await protectWindows(plain,entropy,{platform:'win32',env:{SystemRoot:path.resolve('synthetic-windows-root')}});
   } finally {childProcess.execFile=original;}
   assert.equal(captured.options.windowsHide,true);
-  assert.equal(captured.options.timeout,5000);
+  assert.equal(captured.options.timeout,15000);
   assert.equal(captured.options.maxBuffer,256*1024);
   assert.equal(captured.args.includes('-NonInteractive'),true);
   assert.equal(JSON.stringify(captured.args).includes(TOKEN),false);

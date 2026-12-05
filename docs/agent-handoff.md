@@ -4,7 +4,7 @@ Current candidate: **0.1.0-dev.2**. Read `AGENTS.md` and the [release notes](rel
 
 ## Implementation map
 
-- `extension/lib/settings.js`: allowlisted preferences; endpoint-bound CurrentUser DPAPI; `loadToken`, `saveToken`, `forgetToken`, `saveSettings`; read-only `loadHouToken` compatibility. Tokens are never stored in preferences. Save returns false when cancelled/superseded; use a signal for connection cancellation.
+- `extension/lib/settings.js`: allowlisted preferences; endpoint-bound CurrentUser DPAPI; `loadToken`, `saveToken`, `forgetToken`, `saveSettings`; read-only `loadHouToken` compatibility. Tokens are never stored in preferences. Save returns false when cancelled/superseded; use a signal for connection cancellation. The hidden DPAPI helper has a 15-second deadline: the initial 5-second limit failed on a cold hosted Windows runner. This is separate from network request timeouts.
 - `extension/panel.js`: auto-connect and explicit Hou refresh, remember/forget controls, stale connection epochs, model-choice protection, draft retention and scroll/progress behavior. Failed persistence must not turn a successfully authenticated session into a failed connection.
 - `extension/lib/controller.js`: HTTP 401 clears only the in-memory token and exposes `authenticationRequired`; recorded results survive. `configure` clears that state. Explicit Retry can continue from receipts after reconnecting, never replay commands.
 - `tests/credentials.test.js`, `tests/settings.test.js`: synthetic credential/store tests, including actual Windows DPAPI without reading any real login.
