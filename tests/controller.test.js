@@ -196,3 +196,37 @@ test('unknown host execution outcome is recorded and no later batch command runs
   assert.equal(restored.receipts[0].status, 'unknown');
   assert.equal(state.executions.length, 1);
 });
+
+
+test('authentication expiry stops the turn, retains receipts and reconnect does not replay edits', async () => {
+  const expired=Object.assign(new Error('Synthetic rejected token'),{code:'http_401'});
+  const state=setup([completion([script('before-expiry')]),expired,completion(null,'Recorded edit reviewed.')]);
+  state.controller.autoRun=true;
+  await state.controller.send('Add one control.');
+  assert.equal(state.executions.length,1);
+  assert.equal(state.requests.length,2);
+  assert.equal(state.controller.authenticationRequired,true);
+  assert.equal(state.controller.connection.token,'');
+  assert.match(state.controller.error,/Reconnect in Settings/);
+  assert.equal(state.controller.archive.receipts[0].status,'completed');
+  await assert.rejects(state.controller.retry(),/Connect to your studio/);
+  assert.equal(state.requests.length,2);
+  state.controller.configure({baseUrl:'https://studio.test',token:'synthetic-replacement',model:'test-model'});
+  assert.equal(state.controller.authenticationRequired,false);
+  await state.controller.retry();
+  assert.equal(state.requests.length,3);
+  assert.equal(state.executions.length,1);
+  assert.equal(state.requests[2].messages.filter(message=>message.role==='tool').length,1);
+  validateArchive(state.controller.archive);
+});
+
+test('permission errors and temporary service failures do not discard the current login', async () => {
+  for(const code of ['http_403','http_503','response_idle_timeout','connection_failed']){
+    const state=setup([Object.assign(new Error('Synthetic service failure'),{code})]);
+    await state.controller.send('Inspect without editing.');
+    assert.equal(state.controller.authenticationRequired,false);
+    assert.equal(state.controller.connection.token,'synthetic-token');
+    assert.equal(state.requests.length,1);
+    assert.equal(state.executions.length,0);
+  }
+});

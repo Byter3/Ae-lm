@@ -17,14 +17,25 @@ const factories = modules.map(name => JSON.stringify(name) + ':function(require,
 const harness = `(() => {
   const factories={${factories}}, cache={};
   const scenario=window.__startupScenario||{};
-  const state=window.__harness={responses:[],executions:[],reads:0,prefs:{},bodies:[],modelRequests:0,connections:[],loginReads:0,identityReads:0,captures:[],regionSelections:0,regionClears:0,manualRegion:false,project:'synthetic-project',layers:[{index:1,name:'Title',type:'TextLayer'}]};
+  const state=window.__harness={ownLoginReads:0,savedLogins:0,forgotten:[],responses:[],executions:[],reads:0,prefs:{},bodies:[],modelRequests:0,connections:[],loginReads:0,identityReads:0,captures:[],regionSelections:0,regionClears:0,manualRegion:false,project:'synthetic-project',layers:[{index:1,name:'Title',type:'TextLayer'}]};
   const hou={baseUrl:'https://studio.example',model:'studio-synthetic',credentialServer:'https://studio.example'};
-  const settingsMock={readSettings:()=>({baseUrl:scenario.foreignServer?'https://other.example':hou.baseUrl,model:hou.model,source:scenario.foreignServer?'aelm':'houlm',maxCaptures:scenario.maxCaptures,houlm:scenario.noHou?null:hou}),loadHouToken:async(shared,server)=>{
-    state.loginReads++;
-    if(scenario.holdLogin)await new Promise(resolve=>{state.releaseLogin=resolve;});
-    if(scenario.loginError)throw Error('Synthetic saved login cannot be read.');
-    return !scenario.noLogin&&shared&&server===shared.baseUrl?'synthetic-saved-login':'';
-  }};
+  // These synthetic stores survive page reload to exercise the shipped startup
+  // flow. Real credentials use Node/DPAPI, never browser storage.
+  const saved=JSON.parse(sessionStorage.getItem('synthetic-login-store')||'null');
+  state.credentials=saved?saved.credentials:(scenario.ownToken?{[scenario.foreignServer?'https://other.example':hou.baseUrl]:'synthetic-own-token'}:{});
+  state.savedPreferences=saved?saved.preferences:null;
+  function persistSynthetic(){sessionStorage.setItem('synthetic-login-store',JSON.stringify({credentials:state.credentials,preferences:state.savedPreferences}));}
+  const settingsMock={readSettings:()=>Object.assign({baseUrl:scenario.foreignServer?'https://other.example':hou.baseUrl,model:scenario.missingModel?'studio-removed':hou.model,source:scenario.foreignServer?'aelm':'houlm',rememberLogin:scenario.rememberLogin!==false,maxCaptures:scenario.maxCaptures,houlm:scenario.noHou?null:hou},state.savedPreferences||{}),
+    saveSettings:prefs=>{if(scenario.settingsSaveError)throw Error('Synthetic preferences cannot be saved');state.savedPreferences=JSON.parse(JSON.stringify(prefs));state.prefs['/synthetic-user/.aelm-settings.json']=JSON.stringify(prefs);persistSynthetic();},
+    loadToken:async server=>{state.ownLoginReads++;if(scenario.ownLoginError)throw Error('Synthetic saved login cannot be read.');return state.credentials[server]||'';},
+    saveToken:async(server,token,options={})=>{if(scenario.holdSave)await new Promise(resolve=>{state.releaseSave=resolve;});if(options.signal&&options.signal.aborted)return false;if(scenario.saveError)throw Error('Synthetic credential persistence failed');state.savedLogins++;state.credentials[server]=token;persistSynthetic();return true;},
+    forgetToken:server=>{state.forgotten.push(server);delete state.credentials[server];persistSynthetic();},
+    loadHouToken:async(shared,server)=>{
+      state.loginReads++;
+      if(scenario.holdLogin)await new Promise(resolve=>{state.releaseLogin=resolve;});
+      if(scenario.loginError)throw Error('Synthetic saved login cannot be read.');
+      return !scenario.noLogin&&shared&&server===shared.baseUrl?'synthetic-saved-login':'';
+    }};
   const identity=()=>({projectToken:state.project,projectPath:null,hostVersion:'25.1-synthetic'});
   const cryptoMock={randomBytes:n=>{const bytes=new Uint8Array(n);crypto.getRandomValues(bytes);return {toString:()=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')};},createHash:()=>{let value='';return {update:s=>{value=String(s);return {digest:()=>Array.from(value).reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,0).toString(16).padStart(64,'0')};}};}};
   const pathMock={join:(...p)=>p.join('/'),isAbsolute:p=>p.startsWith('/'),dirname:p=>p.slice(0,p.lastIndexOf('/')),basename:p=>p.slice(p.lastIndexOf('/')+1)};
@@ -46,8 +57,12 @@ const harness = `(() => {
   const fsMock={statSync:missing,lstatSync:p=>{if(directories.has(p))return {isSymbolicLink:()=>false,isDirectory:()=>true,isFile:()=>false};if(files.has(p))return {isSymbolicLink:()=>false,isDirectory:()=>false,isFile:()=>true,size:files.get(p).length};return missing();},readFileSync:p=>files.has(p)?MemoryBuffer.from(files.get(p)):missing(),existsSync:p=>files.has(p)||directories.has(p)||(scenario.captureAdapter&&p==='/extension/lib/visible-capture.js'),mkdirSync:p=>directories.add(p),mkdtempSync:p=>{const value=p+(++tempId);directories.add(value);return value;},writeFileSync:(p,value,options)=>{if(options&&options.flag==='wx'&&files.has(p)){const e=new Error('Exists');e.code='EEXIST';throw e;}files.set(p,MemoryBuffer.from(value));if(p.endsWith('.aelm-settings.json'))state.prefs[p]=value;}};
   const transport={normalizeBaseUrl:value=>{const url=new URL(value);return url.origin;},listModels:async options=>{state.connections.push({baseUrl:options.baseUrl,token:options.token});
     if(scenario.holdModels)await new Promise((resolve,reject)=>{state.releaseModels=resolve;state.rejectModels=()=>reject(Error('Synthetic obsolete connection failure'));});
-    if(scenario.invalidLogin)throw Error('The saved login was rejected. Enter a valid Open WebUI key.');
+    if(scenario.expiredOwn&&options.token==='synthetic-own-token')throw Object.assign(Error('Synthetic expired own login'),{code:'http_401'});
+    if(scenario.invalidLogin||state.rejectLogin)throw Error('The saved login was rejected. Enter a valid Open WebUI key.');
+    if(scenario.noModels)return [];
     return [{id:'studio-other',name:'Other'},{id:'studio-synthetic',name:'Studio synthetic model'}];},request:async options=>{
+    if(state.holdNextResponse){state.holdNextResponse=false;await new Promise(resolve=>{state.releaseResponse=resolve;});}
+    if(state.authExpired)throw Object.assign(Error('Synthetic expired login'),{code:'http_401'});
     state.modelRequests++;state.bodies.push(JSON.parse(JSON.stringify(options.body)));options.onProgress({phase:'headers'});await new Promise(resolve=>setTimeout(resolve,20));
     if(!state.responses.length)throw Error('Synthetic model response queue exhausted');
     return {body:JSON.stringify({choices:[{index:0,message:state.responses.shift(),finish_reason:state.responsesReason.shift()}]}),headers:{'content-type':'application/json'}};
@@ -81,6 +96,7 @@ const harness = `(() => {
   window.cep_node={require:load};
   window.__adobe_cep__={getSystemPath:()=>'/extension',getHostEnvironment:()=>JSON.stringify({appSkinInfo:{baseFontSize:13,baseFontFamily:'Arial'}}),evalScript:(invocation,callback)=>{
     const encoded=JSON.parse('['+invocation.slice('AELM.dispatch('.length,-1)+']');const method=encoded[0],args=JSON.parse(encoded[1]);let response;
+    if(method==='identity'&&state.holdIdentity){state.holdIdentity=false;state.releaseIdentity=()=>callback(JSON.stringify({ok:true,data:identity()}));return;}
     if(method==='identity'){state.identityReads++;response=scenario.identityError?{ok:false,error:{code:'host_unavailable',message:'Synthetic AE identity unavailable'}}:{ok:true,data:identity()};}
     else if(method==='inspect'){state.reads++;response={ok:true,data:{identity:identity(),viewer:{type:'composition'},comp:{id:7,name:'Synthetic title sequence',time:0,width:1920,height:1080,frameRate:24,duration:8},layers:state.layers,observation:'Authored state; no render requested.'}};}
     else if(method==='execute'){state.executions.push(args);state.layers.push({index:2,name:'AELM_TEST_CONTROL',type:'AVLayer'});response={ok:true,data:{execution:'completed',result:{name:'AELM_TEST_CONTROL'},identity:identity()}};if(state.partialOutput)response._aelmHost={partial:true,fullResultAvailable:false,note:'Synthetic partial capture'};}
@@ -117,6 +133,110 @@ async function main() {
         assert.deepEqual(errors,[]);
       }finally{await boot.close();}
     }
+    await startupCase({noHou:true,noLogin:true},async boot=>{
+      await boot.fill('#token','synthetic-direct-key');await boot.click('#connect');
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connected'&&!document.querySelector('#connect').disabled);
+      assert.equal(await boot.locator('#token').inputValue(),'');
+      assert.equal(await boot.evaluate(()=>window.__harness.savedLogins),1);
+      assert.equal(await boot.evaluate(()=>JSON.stringify(window.__harness.prefs).includes('synthetic-direct-key')),false);
+      await boot.reload();
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connected'&&!document.querySelector('#connect').disabled);
+      assert.equal(await boot.evaluate(()=>window.__harness.connections[0].token),'synthetic-direct-key');
+      assert.equal(await boot.evaluate(()=>window.__harness.loginReads),0);
+      assert.equal(await boot.locator('#autoRun').isChecked(),false);
+      assert.equal(await boot.locator('#viewportAccess').isChecked(),false);
+    });
+    await startupCase({ownToken:true,expiredOwn:true},async boot=>{
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connection failed');
+      await boot.click('#useHoulm');await boot.click('#connect');
+      await boot.waitForFunction(()=>window.__harness.connections.length===2&&!document.querySelector('#connect').disabled);
+      assert.equal(await boot.evaluate(()=>window.__harness.connections[1].token),'synthetic-saved-login');
+      assert.equal(await boot.evaluate(()=>window.__harness.credentials['https://studio.example']),'synthetic-saved-login');
+    });
+    await startupCase({ownToken:true,missingModel:true},async boot=>{
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connected');
+      assert.equal(await boot.locator('#model').inputValue(),'');
+      assert.equal(await boot.evaluate(()=>window.__harness.savedPreferences.model),'studio-removed');
+      await boot.fill('#prompt','Keep this until I choose a model.');await boot.click('#send');
+      assert.equal(await boot.locator('#prompt').inputValue(),'Keep this until I choose a model.');
+      assert.equal(await boot.evaluate(()=>window.__harness.modelRequests),0);
+      assert.match(await boot.locator('#error').textContent(),/Choose a model/);
+      await boot.selectOption('#model','studio-synthetic');
+      assert.equal(await boot.evaluate(()=>window.__harness.savedPreferences.model),'studio-synthetic');
+      assert.equal(await boot.locator('#error').textContent(),'');
+    });
+    await startupCase({ownToken:true},async boot=>{
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connected');
+      assert.equal(await boot.evaluate(()=>window.__harness.connections[0].token),'synthetic-own-token');
+      assert.equal(await boot.evaluate(()=>window.__harness.loginReads),0);
+      await boot.click('#settingsToggle');await boot.click('#forgetLogin');
+      assert.equal(await boot.locator('#connection').textContent(),'Not connected');
+      assert.equal(await boot.locator('#rememberLogin').isChecked(),false);
+      await boot.reload();
+      await boot.waitForFunction(()=>window.__harness.identityReads===1);
+      assert.equal(await boot.evaluate(()=>window.__harness.connections.length),0);
+      assert.equal(await boot.evaluate(()=>window.__harness.ownLoginReads+window.__harness.loginReads),0);
+      assert.equal(await boot.locator('#rememberLogin').isChecked(),false);
+    });
+    await startupCase({ownToken:true},async boot=>{
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connected');
+      await boot.click('#settingsToggle');await boot.uncheck('#rememberLogin');
+      assert.equal(await boot.locator('#connection').textContent(),'Connected');
+      assert.equal(await boot.evaluate(()=>Object.keys(window.__harness.credentials).length),0);
+      await boot.reload();await boot.waitForFunction(()=>window.__harness.identityReads===1);
+      assert.equal(await boot.evaluate(()=>window.__harness.connections.length),0);
+    });
+    await startupCase({noLogin:true,noHou:true,saveError:true},async boot=>{
+      await boot.fill('#token','synthetic-session-only');await boot.click('#connect');
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connected'&&!document.querySelector('#connect').disabled);
+      assert.match(await boot.locator('#error').textContent(),/login could not be saved securely/);
+      assert.equal(await boot.locator('#settings').isVisible(),true);
+      await boot.evaluate(()=>window.__harness.enqueue({role:'assistant',content:'Session connection works.'}));
+      await boot.fill('#prompt','Say ready.');await boot.click('#send');
+      await boot.waitForFunction(()=>window.__harness.modelRequests===1&&document.querySelector('#progress').hidden);
+    });
+    await startupCase({ownToken:true},async boot=>{
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connected');
+      await boot.click('#settingsToggle');await boot.fill('#token','synthetic-bad-replacement');
+      await boot.evaluate(()=>{window.__harness.rejectLogin=true;});await boot.click('#connect');
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connection failed');
+      assert.equal(await boot.evaluate(()=>window.__harness.credentials['https://studio.example']),'synthetic-own-token');
+      await boot.evaluate(()=>{window.__harness.rejectLogin=false;});await boot.reload();
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connected');
+      assert.equal(await boot.evaluate(()=>window.__harness.connections[0].token),'synthetic-own-token');
+    });
+    await startupCase({ownToken:true},async boot=>{
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connected');
+      await boot.evaluate(()=>{window.__harness.authExpired=true;});
+      await boot.fill('#prompt','Read the current comp.');await boot.click('#send');
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Sign-in required');
+      assert.equal(await boot.locator('#settings').isVisible(),true);
+      assert.match(await boot.locator('#error').textContent(),/Reconnect in Settings/);
+      assert.equal(await boot.evaluate(()=>window.__harness.connections.length),1);
+    });
+    await startupCase({},async boot=>{
+      await boot.waitForFunction(()=>document.querySelector('#connection').textContent==='Connected');
+      await boot.click('#inspect');await boot.waitForFunction(()=>document.querySelector('#progress').hidden);
+      await boot.evaluate(()=>window.__harness.enqueue({role:'assistant',content:'Detailed observation. '.repeat(400)}));
+      await boot.fill('#prompt','Describe the result.');await boot.click('#send');
+      await boot.waitForFunction(()=>window.__harness.modelRequests===1&&document.querySelector('#progress').hidden);
+      await boot.evaluate(()=>{window.__harness.holdNextResponse=true;window.__harness.enqueue({role:'assistant',content:'Another observation.'});});
+      await boot.fill('#prompt','Continue.');await boot.click('#send');
+      await boot.waitForFunction(()=>Boolean(window.__harness.releaseResponse));
+      await boot.locator('details.activity summary').first().click();
+      await boot.evaluate(()=>{document.querySelector('#transcript').scrollTop=10;});
+      const top=await boot.locator('#transcript').evaluate(e=>e.scrollTop);
+      await boot.evaluate(()=>window.__harness.releaseResponse());
+      await boot.waitForFunction(()=>window.__harness.modelRequests===2&&document.querySelector('#progress').hidden);
+      assert.ok(Math.abs(await boot.locator('#transcript').evaluate(e=>e.scrollTop)-top)<4);
+      assert.equal(await boot.locator('details.activity').first().getAttribute('open'),'');
+      await boot.evaluate(()=>{window.__harness.holdIdentity=true;document.querySelector('#phase').textContent='Old task';document.querySelector('#elapsed').textContent='9:59';});
+      await boot.click('#inspect');await boot.waitForFunction(()=>Boolean(window.__harness.releaseIdentity));
+      assert.equal(await boot.locator('#phase').textContent(),'Preparing…');
+      assert.equal(await boot.locator('#elapsed').textContent(),'0:00');
+      await boot.evaluate(()=>window.__harness.releaseIdentity());
+      await boot.waitForFunction(()=>document.querySelector('#progress').hidden);
+    });
     for(const scenario of [{noLogin:true},{foreignServer:true},{noHou:true}]){
       await startupCase(scenario,async boot=>{
         await boot.waitForFunction(()=>!document.querySelector('#connect').disabled);
@@ -385,7 +505,7 @@ async function main() {
     await page.evaluate(()=>{window.__harness.project='another-synthetic-project';});
     await page.waitForFunction(()=>document.querySelector('#transcript').textContent.includes('Work with your composition.'),{timeout:8000});
     assert.equal(await page.locator('details.activity').count(),0);
-    const report={syntheticOnly:true,nativeHostTest:false,checks:['automatic saved-login connection once','missing login shows settings without a request','foreign saved URL never loads Hou login','missing Hou settings stay disconnected','invalid credentials do not retry','unreadable credentials show settings','host identity failure does not block connection','stale model success and failure ignored','stale token lookup cannot send to changed server','Hou-lm prefill and saved login','saved model selection','no token persisted','server edit disconnects','foreign server requires its own key','manual override','reload Hou-lm settings','local inspection','model connection','review source','reject without execution','apply once','partial output status without failure','collapsed command receipts','literal HTML rendering','340px layout','project-switch transcript reset','image file picker and browser normalization','wire image content','archived reference thumbnail','clear and reuse references','drop image','paste image','viewport access off','three-image narrow layout','capture adapter enables checkbox without region','capture permission starts off','enabling capture neither selects nor captures','model-requested automatic viewer capture','capture tool image follows completed result','capture receipt stays collapsed','turning capture off resets adapter','manual override requires explicit capture permission','project switch clears manual override without capture','draft reference clears after accepted Send','sent image thumbnail remains','follow-up keeps original reference without new draft','stop using references changes future wire only','saved visual-check limit restored','visual-check limit persists across reconnect','visual-check range validation','visual-check setting never grants capture permission','blocked send preserves draft attachment','preflight failure preserves typed prompt and attachment','accepted prompt clears despite later model failure','acceptance never overwrites newly typed text'],executions:1,screenshots:['ui-wide.png','ui-narrow.png','ui-images.png','ui-settings.png']};
+    const report={syntheticOnly:true,nativeHostTest:false,checks:['manual login survives panel reload','own login wins over Hou fallback','explicit Hou refresh replaces own login','forget disables automatic Hou fallback','remember off removes saved login','storage failure keeps session usable','bad replacement preserves previous login','401 opens sign-in without replay','missing model requires explicit choice','reading position stays during work','new tasks reset progress','automatic saved-login connection once','missing login shows settings without a request','foreign saved URL never loads Hou login','missing Hou settings stay disconnected','invalid credentials do not retry','unreadable credentials show settings','host identity failure does not block connection','stale model success and failure ignored','stale token lookup cannot send to changed server','Hou-lm prefill and saved login','saved model selection','no token in preferences','server edit disconnects','foreign server requires its own key','manual override','reload Hou-lm settings','local inspection','model connection','review source','reject without execution','apply once','partial output status without failure','collapsed command receipts','literal HTML rendering','340px layout','project-switch transcript reset','image file picker and browser normalization','wire image content','archived reference thumbnail','clear and reuse references','drop image','paste image','viewport access off','three-image narrow layout','capture adapter enables checkbox without region','capture permission starts off','enabling capture neither selects nor captures','model-requested automatic viewer capture','capture tool image follows completed result','capture receipt stays collapsed','turning capture off resets adapter','manual override requires explicit capture permission','project switch clears manual override without capture','draft reference clears after accepted Send','sent image thumbnail remains','follow-up keeps original reference without new draft','stop using references changes future wire only','saved visual-check limit restored','visual-check limit persists across reconnect','visual-check range validation','visual-check setting never grants capture permission','blocked send preserves draft attachment','preflight failure preserves typed prompt and attachment','accepted prompt clears despite later model failure','acceptance never overwrites newly typed text'],executions:1,screenshots:['ui-wide.png','ui-narrow.png','ui-images.png','ui-settings.png']};
     fs.writeFileSync(path.join(output,'ui-smoke.json'),JSON.stringify(report,null,2));
     console.log(JSON.stringify(report));
   } finally { if(browser)await browser.close();await new Promise(resolve=>server.close(resolve)); }

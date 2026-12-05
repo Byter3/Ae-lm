@@ -51,7 +51,7 @@ function assertSafeError(error, sensitive = TOKEN) {
 
 test('missing files return empty preferences without creating files', t => {
   const f = fixture(t);
-  assert.deepEqual(f.read(), {baseUrl: '', model: '', source: '', houlm: null, maxCaptures: 12});
+  assert.deepEqual(f.read(), {baseUrl: '', model: '', source: '', houlm: null, maxCaptures: 12, rememberLogin: true});
   assert.deepEqual(fs.readdirSync(f.home), []);
   assert.deepEqual(fs.readdirSync(f.local), []);
 });
@@ -60,7 +60,7 @@ test('Hou-lm supplies URL and model only, never approval or plaintext token fiel
   const f = fixture(t);
   f.hou({server_url: SERVER + '/', model_id: 'studio-test', auto_run_commands: true,
     response_wait_minutes: 30, token: TOKEN, key: TOKEN, history: [{role: 'user', content: 'private'}]});
-  assert.deepEqual(f.read(), {baseUrl: SERVER, model: 'studio-test', source: 'houlm', maxCaptures: 12,
+  assert.deepEqual(f.read(), {baseUrl: SERVER, model: 'studio-test', source: 'houlm', maxCaptures: 12, rememberLogin: true,
     houlm: {baseUrl: SERVER, model: 'studio-test', credentialServer: SERVER}});
   assert.ok(!JSON.stringify(f.read()).includes(TOKEN));
 });

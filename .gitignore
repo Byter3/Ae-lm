@@ -9,6 +9,8 @@ auth.json
 *.p12
 *.pfx
 .aelm-settings.json
+.aelm-settings-*.tmp
+login-*.tmp
 *.dpapi
 
 # Private project files, conversation archives and assets.

@@ -16,6 +16,7 @@ class Controller {
     this.onProgress = options.onProgress || function () {};
     this.archive = createArchive();
     this.connection = {baseUrl:'',token:'',model:''};
+    this.authenticationRequired = false;
     this.identity = null;
     this.busy = false;
     this.autoRun = false;
@@ -36,6 +37,7 @@ class Controller {
   configure(settings) {
     if (this.busy) throw new Error('Stop the current request before changing the connection.');
     this.connection = {baseUrl:this.transport.normalizeBaseUrl(settings.baseUrl),token:settings.token,model:settings.model};
+    this.authenticationRequired = false;
     this.error = ''; this.changed();
   }
   async syncProject() {
@@ -236,6 +238,10 @@ class Controller {
       if (!this.stopped) this.error = 'This turn reached its step limit. Completed commands are recorded. Continue with a narrower request.';
     } catch (error) {
       this.error = this.stopped ? 'Stopped. Completed changes remain in After Effects.' : (error.message || 'Request failed.');
+      if(!this.stopped&&error.code==='http_401'){
+        this.connection.token='';this.authenticationRequired=true;
+        this.error='Sign-in expired or was rejected. Reconnect in Settings with a current Open WebUI API key. Completed commands are recorded and will not be replayed.';
+      }
       // Settle every unanswered call without executing it, including a partially completed batch.
       this.settleUnanswered();
       try { await this.persist(); } catch (saveError) { this.error += ' History was not saved: ' + saveError.message; }
